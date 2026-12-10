@@ -1,4 +1,4 @@
-# Digital Diario v1.1
+# Digital Diario v2.0
 
 Disponibile in **4 lingue**: italiano, English, español, français. La lingua si sceglie in alto a destra o nella prima schermata; all'apertura il sito usa quella del browser.
 
@@ -11,9 +11,24 @@ La versione digitale del metodo **"Diario"** in 4 parti:
 
 In più: **calendario** colorato in base alle abitudini completate, **mantra** con pulsanti di "pronto intervento" per stato emotivo, **stampa** delle pagine giornaliere in A4 per il raccoglitore ad anelli, **backup** esportabile e importabile, funziona **offline** e si può installare sul telefono come app.
 
+## Account e sincronizzazione (v2, opzionale)
+
+Con un account gratuito il diario si salva anche nel cloud e si ritrova su telefono, tablet e computer. Funziona offline: le modifiche si sincronizzano appena si torna in rete; se due dispositivi hanno cambiato il diario nello stesso momento, l'app chiede quale versione tenere.
+
+Si appoggia a [Supabase](https://supabase.com) (piano gratuito). Per attivarlo:
+
+1. Crea un account su supabase.com e un nuovo progetto (regione Europa, es. Frankfurt).
+2. Apri **SQL Editor → New query**, incolla il contenuto di `supabase.sql` e premi **Run**.
+3. In **Authentication → URL Configuration** metti come *Site URL* l'indirizzo del sito (es. `https://TUONOME.github.io/digital-diary/`) e aggiungilo anche in *Redirect URLs*.
+4. In **Project Settings → API Keys** copia *Project URL* e la chiave **publishable** (o *anon*), e incollale in `js/config.js`.
+
+La chiave publishable è fatta per stare nel sito pubblico: i diari sono protetti dalle regole Row Level Security di `supabase.sql`, per cui ogni utente legge e scrive solo il proprio. Non mettere mai nel sito la chiave *secret* / *service_role*.
+
+Se `js/config.js` resta vuoto il sito funziona come la v1, solo nel browser.
+
 ## Privacy
 
-Non c'è nessun server e nessun account: tutto resta nel browser di chi lo usa (localStorage). Per spostare il diario su un altro dispositivo: *Personalizza → Esporta backup*, poi *Importa backup* sull'altro.
+Senza account tutto resta nel browser di chi lo usa (localStorage). Con l'account, una copia del diario sta anche nel database Supabase del proprietario del sito. Per spostare il diario su un altro dispositivo: *Personalizza → Esporta backup*, poi *Importa backup* sull'altro.
 
 ## Metterlo online gratis con GitHub Pages
 
@@ -33,7 +48,9 @@ js/i18n/it.js     testi dell'app + idee in italiano (domande, abitudini, Tutto, 
 js/i18n/en.js     … in inglese
 js/i18n/es.js     … in spagnolo
 js/i18n/fr.js     … in francese
+js/config.js      indirizzo e chiave pubblica di Supabase (vuoto = solo browser)
 js/app.js         l'app
+supabase.sql      tabella e regole di sicurezza del database
 sw.js             cache per l'uso offline
 manifest.json     per installarla come app
 ```

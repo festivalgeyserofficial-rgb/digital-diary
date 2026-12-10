@@ -1,4 +1,4 @@
-/* Digital Diario v1.1 — tutto resta nel browser (localStorage). Nessun server. 4 lingue. */
+/* Digital Diario v2.0 — tutto resta nel browser (localStorage). Nessun server. 4 lingue. */
 {
 const LANGS = window.DD_LANGS;
 const KEY = 'digitalDiario.v1';
@@ -73,7 +73,7 @@ function normalize(o) {
 let saveTimer, storageOk = true;
 function save(now) {
   clearTimeout(saveTimer);
-  const go = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; } catch (e) { storageOk = false; toast(t('saveFail')); } };
+  const go = () => { try { localStorage.setItem(KEY, JSON.stringify(S)); storageOk = true; markDirty(); } catch (e) { storageOk = false; toast(t('saveFail')); } };
   now ? go() : (saveTimer = setTimeout(go, 300));
 }
 function snapshot() { return JSON.stringify(S); }
@@ -167,6 +167,7 @@ function render() {
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.v === v));
   $('#tabs').style.visibility = S ? '' : 'hidden';
   VIEWS[v]();
+  paintCloud();
 }
 addEventListener('hashchange', () => { render(); scrollTo(0, 0); });
 
@@ -544,6 +545,7 @@ function vPers() {
   <section class="panel"><h2>${t('language')}</h2>
     <div class="chips" style="margin-top:10px">${Object.entries(LANGS).map(([k, v]) => `<button class="chip ${k === lang ? 'on' : ''}" data-lang="${k}">${esc(v.name)}</button>`).join('')}</div>
     <p class="mute small" style="margin-top:8px">${t('languageHint')}</p></section>
+  ${cloudPanel()}
   <section class="panel"><h2>${t('yourName')}</h2><form class="addline" id="nameF"><input id="nameIn" value="${esc(S.name)}" placeholder="${t('namePh')}" aria-label="${t('yourName')}"><button class="btn">${t('save')}</button></form></section>
 
   <section class="panel" id="p_abitudini">
@@ -593,6 +595,7 @@ function vPers() {
   const addHabit = name => { name = name.trim(); if (!name) return; const old = S.habits.find(h => h.to && h.name.toLowerCase() === name.toLowerCase()); if (old) old.to = null; else S.habits.push({ id: uid(), name, from: today(), to: null }); save(); };
   const removeHabit = id => { const h = H(id); const td = today(); const used = Object.values(S.days).some(d => d.h?.[id]); if (!used || h.from >= td) S.habits = S.habits.filter(x => x.id !== id); else h.to = td; save(); };
   $$('[data-lang]').forEach(b => b.onclick = () => setLang(b.dataset.lang));
+  bindCloudPanel();
   $('#nameF').onsubmit = e => { e.preventDefault(); S.name = $('#nameIn').value.trim(); save(); toast(t('saved')); };
   $('#hAdd').onsubmit = e => { e.preventDefault(); addHabit($('#hIn').value); keepY(); $('#hIn').focus(); };
   $$('[data-hchip]').forEach(c => c.onclick = () => { const v = c.dataset.hchip; const ex = S.habits.find(h => !h.to && h.name.toLowerCase() === v.toLowerCase()); ex ? removeHabit(ex.id) : addHabit(v); keepY(); });
@@ -707,7 +710,7 @@ function vWelcome() {
     <label for="wName"><b>${t('whatName')}</b></label>
     <input id="wName" value="${esc(wiz.name)}" placeholder="${t('namePh')}" style="max-width:360px;margin-top:6px;display:block">
     <div class="row" style="margin-top:22px"><button class="btn pri" data-w="1">${t('start3')}</button><button class="btn" id="demo">${t('seeExample')}</button>
-    <label class="btn ghost" for="wImp">${t('haveBackup')}</label><input type="file" id="wImp" accept=".json,application/json" hidden></div>
+    ${cloudOn() ? `<button class="btn" id="wLogin">${t('haveAccount')}</button>` : ''}<label class="btn ghost" for="wImp">${t('haveBackup')}</label><input type="file" id="wImp" accept=".json,application/json" hidden></div>
     <p class="small mute" style="margin-top:18px">${t('localOnly')}</p>`;
   if (st === 1) body = `
     <h1>${t('w1Title')}</h1>
@@ -746,6 +749,7 @@ function vWelcome() {
   $$('[data-wv]').forEach(c => c.onclick = () => { const v = c.dataset.wv; if (wiz.val.has(v)) wiz.val.delete(v); else if (wiz.val.size < 5) wiz.val.add(v); else toast(t('max5')); re(); });
   if ($('#wHf')) $('#wHf').onsubmit = e => { e.preventDefault(); const v = $('#wHi').value.trim(); if (v) { wiz.h.add(v); re(); } };
   if ($('#demo')) $('#demo').onclick = loadDemo;
+  if ($('#wLogin')) $('#wLogin').onclick = () => authModal('in');
   if ($('#wImp')) $('#wImp').onchange = e => importFile(e.target.files[0]);
 }
 const navBtns = (st, last) => `<div class="row" style="margin-top:26px"><button class="btn" data-w="${st - 1}">${t('back')}</button><button class="btn pri" data-w="${st + 1}">${last || t('next')}</button></div>`;
@@ -784,11 +788,203 @@ function loadDemo() {
   toast(t('demoLoaded'));
 }
 
+/* ================= CLOUD (v2): account + sincronizzazione con Supabase =================
+   Funziona solo se js/config.js contiene URL e chiave pubblica di Supabase.
+   Il diario resta sempre anche nel browser (offline-first); il cloud ne tiene una copia. */
+const CFG = window.DD_CONFIG || {};
+const AKEY = 'digitalDiario.auth', SKEY = 'digitalDiario.sync';
+const cloudOn = () => !!(CFG.supabaseUrl && CFG.supabaseKey);
+const lsGet = k => { try { return JSON.parse(localStorage.getItem(k) || 'null'); } catch (e) { return null; } };
+const lsSet = (k, v) => { try { v == null ? localStorage.removeItem(k) : localStorage.setItem(k, JSON.stringify(v)); } catch (e) {} };
+let auth = lsGet(AKEY);              // { access_token, refresh_token, expires_at, user:{id,email} }
+let sync = lsGet(SKEY) || {};        // { remoteAt, dirty, last }
+let syncState = 'idle';              // idle | syncing | error | offline
+let pushTimer = null;
+const setSync = o => { sync = { ...sync, ...o }; lsSet(SKEY, sync); };
+
+async function api(path, { method = 'GET', body, token, headers = {} } = {}) {
+  const h = { apikey: CFG.supabaseKey, 'Content-Type': 'application/json', ...headers };
+  if (token) h.Authorization = 'Bearer ' + token;
+  const r = await fetch(CFG.supabaseUrl.replace(/\/$/, '') + path, { method, headers: h, body: body ? JSON.stringify(body) : undefined });
+  const txt = await r.text(); let j = null; try { j = txt ? JSON.parse(txt) : null; } catch (e) {}
+  if (!r.ok) { const msg = j?.error_description || j?.msg || j?.message || j?.error || ('HTTP ' + r.status); const err = new Error(msg); err.status = r.status; err.code = j?.error_code || j?.code; throw err; }
+  return j;
+}
+function storeSession(s) {
+  if (!s?.access_token) return;
+  auth = { access_token: s.access_token, refresh_token: s.refresh_token, expires_at: s.expires_at || (Math.floor(Date.now() / 1000) + (+s.expires_in || 3600)), user: s.user ? { id: s.user.id, email: s.user.email } : auth?.user };
+  lsSet(AKEY, auth);
+}
+async function token() {
+  if (!auth) return null;
+  if (auth.expires_at - 60 > Date.now() / 1000) return auth.access_token;
+  try { storeSession(await api('/auth/v1/token?grant_type=refresh_token', { method: 'POST', body: { refresh_token: auth.refresh_token } })); return auth.access_token; }
+  catch (e) { if (e.status === 400 || e.status === 401) { auth = null; lsSet(AKEY, null); } throw e; }
+}
+function authError(e) {
+  const m = (e.code || e.message || '').toLowerCase();
+  if (m.includes('invalid') && (m.includes('credential') || m.includes('grant') || m.includes('login'))) return t('errCredentials');
+  if (m.includes('not_confirmed') || m.includes('not confirmed')) return t('errNotConfirmed');
+  if (m.includes('already') || m.includes('exists')) return t('errExists');
+  if (m.includes('weak') || m.includes('password should')) return t('errWeak');
+  if (e instanceof TypeError) return t('errNetwork');
+  return e.message;
+}
+async function signIn(email, password) { storeSession(await api('/auth/v1/token?grant_type=password', { method: 'POST', body: { email, password } })); }
+async function signUp(email, password) {
+  const r = await api('/auth/v1/signup', { method: 'POST', body: { email, password } });
+  if (r?.access_token) { storeSession(r); return 'in'; }
+  return 'confirm';
+}
+async function recover(email) { await api('/auth/v1/recover', { method: 'POST', body: { email } }); }
+async function signOut(wipeLocal) {
+  try { const tk = await token(); if (tk) await api('/auth/v1/logout', { method: 'POST', token: tk }); } catch (e) {}
+  auth = null; lsSet(AKEY, null); lsSet(SKEY, null); sync = {};
+  if (wipeLocal) { try { localStorage.removeItem(KEY); } catch (e) {} S = null; location.hash = 'benvenuto'; }
+  render();
+}
+async function pullRemote() {
+  const tk = await token(); if (!tk) return null;
+  const rows = await api(`/rest/v1/diari?select=data,updated_at&user_id=eq.${auth.user.id}`, { token: tk });
+  return rows && rows[0] ? rows[0] : null;
+}
+async function pushRemote() {
+  const tk = await token(); if (!tk || !S) return;
+  const at = new Date().toISOString();
+  await api('/rest/v1/diari?on_conflict=user_id', { method: 'POST', token: tk, headers: { Prefer: 'resolution=merge-duplicates,return=minimal' }, body: { user_id: auth.user.id, data: S, updated_at: at } });
+  setSync({ remoteAt: at, dirty: false, last: Date.now() });
+}
+function markDirty() {
+  if (!cloudOn() || !auth) return;
+  setSync({ dirty: true });
+  clearTimeout(pushTimer);
+  pushTimer = setTimeout(() => syncNow(), 2500);
+}
+let syncing = null;
+function syncNow(opts = {}) {
+  if (!cloudOn() || !auth) return Promise.resolve();
+  if (syncing) return syncing;
+  syncState = 'syncing'; paintCloud();
+  syncing = (async () => {
+    try {
+      const remote = await pullRemote();
+      const remoteNewer = remote && (!sync.remoteAt || remote.updated_at > sync.remoteAt);
+      if (!remote) { if (S) await pushRemote(); }
+      else if (!S) { S = normalize(remote.data); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} setSync({ remoteAt: remote.updated_at, dirty: false, last: Date.now() }); location.hash = 'oggi'; render(); }
+      else if (remoteNewer && sync.dirty && !opts.forceLocal) { syncState = 'idle'; paintCloud(); conflict(remote); return; }
+      else if (remoteNewer && !opts.forceLocal) { S = normalize(remote.data); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} setSync({ remoteAt: remote.updated_at, dirty: false, last: Date.now() }); rerenderKeep(); }
+      else if (sync.dirty || opts.forceLocal) await pushRemote();
+      else setSync({ last: Date.now() });
+      syncState = 'idle';
+    } catch (e) {
+      syncState = e instanceof TypeError ? 'offline' : 'error';
+      console.warn('sync', e);
+      if (!auth) render();
+    } finally { syncing = null; paintCloud(); }
+  })();
+  return syncing;
+}
+function conflict(remote) {
+  modal(`<h2>${t('conflictTitle')}</h2><p>${t('conflictText', { d: esc(new Date(remote.updated_at).toLocaleString(L.locale)) })}</p>
+    <div class="row" style="margin-top:16px"><button class="btn pri" id="cfCloud">${t('useCloud')}</button><button class="btn" id="cfLocal">${t('useDevice')}</button></div>`, m => {
+    $('#cfCloud', m).onclick = () => { m.hidden = true; S = normalize(remote.data); try { localStorage.setItem(KEY, JSON.stringify(S)); } catch (e) {} setSync({ remoteAt: remote.updated_at, dirty: false, last: Date.now() }); render(); toast(t('synced')); };
+    $('#cfLocal', m).onclick = () => { m.hidden = true; setSync({ remoteAt: remote.updated_at }); syncNow({ forceLocal: true }).then(() => toast(t('synced'))); };
+  });
+}
+function cloudLabel() {
+  if (!auth) return '';
+  if (syncState === 'syncing') return t('syncing');
+  if (syncState === 'offline') return t('offlineSaved');
+  if (syncState === 'error') return t('syncError');
+  if (sync.dirty) return t('syncPending');
+  return sync.last ? t('syncedAt', { d: new Date(sync.last).toLocaleTimeString(L.locale, { hour: '2-digit', minute: '2-digit' }) }) : t('synced');
+}
+function paintCloud() {
+  const b = $('#cloudBadge'); if (!b) return;
+  b.hidden = !(cloudOn() && auth);
+  b.textContent = cloudLabel();
+  b.dataset.state = syncState;
+  const p = $('#cloudStatus'); if (p) p.textContent = cloudLabel();
+}
+function authModal(mode = 'in') {
+  if (!cloudOn()) return;
+  const titles = { in: t('signIn'), up: t('signUp'), rec: t('forgot') };
+  modal(`<h2>${titles[mode]}</h2>
+    <p class="small mute" style="margin-top:6px">${mode === 'rec' ? t('recoverHint') : t('accountHint')}</p>
+    <form id="authF" style="display:grid;gap:10px;margin-top:12px">
+      <input type="email" id="aEmail" autocomplete="email" required placeholder="${t('email')}" aria-label="${t('email')}" value="${esc(auth?.user?.email || '')}">
+      ${mode === 'rec' ? '' : `<input type="password" id="aPass" minlength="6" required autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" placeholder="${t('password')}" aria-label="${t('password')}">`}
+      <p id="aErr" class="small" style="color:var(--red);min-height:1.2em;margin:0"></p>
+      <div class="row"><button class="btn pri" id="aGo">${titles[mode]}</button><button type="button" class="btn ghost" data-close>${t('cancel')}</button></div>
+    </form>
+    <p class="small" style="margin-top:12px">${mode === 'in' ? `<a href="#" data-am="up">${t('noAccount')}</a> · <a href="#" data-am="rec">${t('forgot')}</a>` : `<a href="#" data-am="in">${t('haveAccount')}</a>`}</p>`, m => {
+    $$('[data-am]', m).forEach(a => a.onclick = e => { e.preventDefault(); authModal(a.dataset.am); });
+    $('#aEmail', m).focus();
+    $('#authF', m).onsubmit = async e => {
+      e.preventDefault();
+      const email = $('#aEmail', m).value.trim(), pass = $('#aPass', m)?.value || '';
+      const btn = $('#aGo', m); btn.disabled = true; $('#aErr', m).textContent = '';
+      try {
+        if (mode === 'rec') { await recover(email); m.hidden = true; toast(t('recoverSent')); return; }
+        if (mode === 'up') { const r = await signUp(email, pass); if (r === 'confirm') { m.hidden = true; modal(`<h2>${t('checkEmail')}</h2><p>${t('confirmSent', { email: esc(email) })}</p><div class="row" style="margin-top:14px"><button class="btn pri" data-close>${t('close')}</button></div>`); return; } }
+        else await signIn(email, pass);
+        m.hidden = true; setSync({ remoteAt: null, dirty: !!S });
+        await syncNow(); render(); toast(t('welcomeBack', { email: esc(email) }));
+      } catch (err) { $('#aErr', m).textContent = authError(err); btn.disabled = false; }
+    };
+  });
+}
+function newPasswordModal() {
+  modal(`<h2>${t('newPassword')}</h2><form id="npF" style="display:grid;gap:10px;margin-top:12px"><input type="password" id="np" minlength="6" required autocomplete="new-password" placeholder="${t('password')}" aria-label="${t('password')}"><p id="npErr" class="small" style="color:var(--red);margin:0"></p><button class="btn pri">${t('save')}</button></form>`, m => {
+    $('#npF', m).onsubmit = async e => { e.preventDefault(); try { await api('/auth/v1/user', { method: 'PUT', token: await token(), body: { password: $('#np', m).value } }); m.hidden = true; toast(t('saved')); } catch (err) { $('#npErr', m).textContent = authError(err); } };
+  });
+}
+function cloudPanel() {
+  if (!cloudOn()) return '';
+  if (!auth) return `<section class="panel"><h2>${t('accountSync')}</h2><p class="mute small">${t('accountPitch')}</p>
+    <div class="row" style="margin-top:10px"><button class="btn pri" data-auth="up">${t('signUp')}</button><button class="btn" data-auth="in">${t('signIn')}</button></div></section>`;
+  return `<section class="panel"><h2>${t('accountSync')}</h2>
+    <p>${t('signedInAs', { email: `<b>${esc(auth.user?.email || '')}</b>` })}</p>
+    <p class="small mute" id="cloudStatus">${esc(cloudLabel())}</p>
+    <div class="row" style="margin-top:10px"><button class="btn pri" id="syncBtn">${t('syncNow')}</button><button class="btn" id="outBtn">${t('signOut')}</button><button class="btn ghost" id="delCloud">${t('deleteCloud')}</button></div></section>`;
+}
+function bindCloudPanel() {
+  $$('[data-auth]').forEach(b => b.onclick = () => authModal(b.dataset.auth));
+  if ($('#syncBtn')) $('#syncBtn').onclick = () => syncNow().then(() => toast(syncState === 'idle' ? t('synced') : cloudLabel()));
+  if ($('#outBtn')) $('#outBtn').onclick = () => modal(`<h2>${t('signOut')}</h2><p>${t('signOutText')}</p>
+    <div class="row" style="margin-top:16px"><button class="btn pri" id="soKeep">${t('keepHere')}</button><button class="btn" id="soWipe">${t('wipeHere')}</button><button class="btn ghost" data-close>${t('cancel')}</button></div>`, m => {
+      $('#soKeep', m).onclick = () => { m.hidden = true; signOut(false); };
+      $('#soWipe', m).onclick = async () => { m.hidden = true; if (sync.dirty) await syncNow(); signOut(true); };
+    });
+  if ($('#delCloud')) $('#delCloud').onclick = () => modal(`<h2>${t('deleteCloud')}?</h2><p>${t('deleteCloudText')}</p>
+    <div class="row" style="margin-top:16px"><button class="btn pri" id="dcGo">${t('yesDelete')}</button><button class="btn ghost" data-close>${t('cancel')}</button></div>`, m => {
+      $('#dcGo', m).onclick = async () => { try { await api(`/rest/v1/diari?user_id=eq.${auth.user.id}`, { method: 'DELETE', token: await token() }); m.hidden = true; signOut(false); toast(t('cloudDeleted')); } catch (e) { toast(authError(e)); } };
+    });
+}
+async function handleAuthRedirect() {
+  // link da email (conferma account o recupero password): #access_token=...&type=...
+  const h = location.hash.slice(1);
+  if (!h.includes('access_token=') && !h.includes('error_description=')) return;
+  const p = new URLSearchParams(h);
+  history.replaceState(null, '', location.pathname + location.search + '#oggi');
+  if (p.get('error_description')) { toast(p.get('error_description')); return; }
+  storeSession({ access_token: p.get('access_token'), refresh_token: p.get('refresh_token'), expires_at: +p.get('expires_at') || 0, expires_in: p.get('expires_in') });
+  try { const u = await api('/auth/v1/user', { token: auth.access_token }); auth.user = { id: u.id, email: u.email }; lsSet(AKEY, auth); } catch (e) {}
+  setSync({ remoteAt: null, dirty: !!S });
+  await syncNow(); render();
+  if (p.get('type') === 'recovery') newPasswordModal(); else toast(t('welcomeBack', { email: esc(auth?.user?.email || '') }));
+}
+
 /* ---------- avvio ---------- */
 $('#langSel').onchange = e => setLang(e.target.value);
 S = load();
 applyChrome();
 render();
+if (cloudOn()) {
+  handleAuthRedirect().then(() => { if (auth) syncNow(); });
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && auth) syncNow(); });
+  addEventListener('online', () => { if (auth) syncNow(); });
+}
 if ('serviceWorker' in navigator && location.protocol === 'https:' && !location.hostname.endsWith('claude.ai') && !location.hostname.includes('claudeusercontent')) {
   try { navigator.serviceWorker.register('sw.js').catch(() => {}); } catch (e) {}
 }

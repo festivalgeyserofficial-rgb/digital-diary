@@ -1,9 +1,9 @@
 /* Cache semplice per usare il diario anche offline */
-const C = 'dd-v2';
-const FILES = ['./', 'index.html', 'css/style.css', 'js/i18n/it.js', 'js/i18n/en.js', 'js/i18n/es.js', 'js/i18n/fr.js', 'js/app.js', 'icon.svg', 'manifest.json'];
+const C = 'dd-v3';
+const FILES = ['./', 'index.html', 'css/style.css', 'js/i18n/it.js', 'js/i18n/en.js', 'js/i18n/es.js', 'js/i18n/fr.js', 'js/config.js', 'js/app.js', 'icon.svg', 'manifest.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));
 self.addEventListener('fetch', e => {
-  if (e.request.method !== 'GET') return;
+  if (e.request.method !== 'GET' || new URL(e.request.url).origin !== location.origin) return;
   e.respondWith(fetch(e.request).then(r => { const copy = r.clone(); caches.open(C).then(c => c.put(e.request, copy)).catch(() => {}); return r; }).catch(() => caches.match(e.request)));
 });

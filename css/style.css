@@ -43,6 +43,11 @@ a{color:inherit}
 .tabs a svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round;stroke-linecap:round}
 .tabs a:hover{background:rgba(255,255,255,.12)}
 .tabs a.on{background:#fff;color:var(--red)}
+/* cloud */
+.cloudbadge{font-size:13px;font-weight:600;color:#ffe9e5;white-space:nowrap;padding:4px 10px;border-radius:999px;background:rgba(255,255,255,.12)}
+.cloudbadge[data-state=error],.cloudbadge[data-state=offline]{background:#ffd84a;color:#1c1b1f}
+@media (max-width:760px){.cloudbadge{display:none}}
+.modal input[type=email],.modal input[type=password]{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);font-size:16px}
 /* lingua */
 .langsel{width:auto;min-height:40px;padding:6px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:transparent;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
 .langsel option{color:#1c1b1f}
