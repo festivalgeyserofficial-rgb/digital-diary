@@ -1,0 +1,12 @@
+{
+  "name": "Digital Diario",
+  "short_name": "Diario",
+  "description": "Abitudini, domande giornaliere, pensieri liberi e il tuo Tutto.",
+  "lang": "it",
+  "start_url": "./#oggi",
+  "scope": "./",
+  "display": "standalone",
+  "background_color": "#b3261e",
+  "theme_color": "#b3261e",
+  "icons": [{ "src": "icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any maskable" }]
+}
