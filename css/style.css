@@ -48,6 +48,17 @@ a{color:inherit}
 .cloudbadge[data-state=error],.cloudbadge[data-state=offline]{background:#ffd84a;color:#1c1b1f}
 @media (max-width:760px){.cloudbadge{display:none}}
 .modal input[type=email],.modal input[type=password]{width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line);border-radius:10px;background:var(--paper);font-size:16px}
+/* account card + social */
+.acct{margin:22px 0 8px;padding:20px 22px;border-radius:var(--r);border:2px solid var(--red);background:light-dark(#fff6f4,#2a1715)}
+.acct h2{font-size:21px}
+.social{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,210px),1fr));gap:8px}
+.soc{justify-content:center;width:100%}
+.btn.soc-google{background:#fff;color:#1f1f1f;border-color:#dadce0}
+.btn.soc-facebook{background:#1877f2;border-color:#1877f2;color:#fff}
+.btn.soc-apple{background:#000;border-color:#000;color:#fff}
+.btn.soc-yahoo{background:#6001d2;border-color:#6001d2;color:#fff}
+.or{display:flex;align-items:center;gap:10px;margin:14px 0;color:var(--mute);font-size:13.5px}
+.or::before,.or::after{content:"";flex:1;height:1px;background:var(--line)}
 /* lingua */
 .langsel{width:auto;min-height:40px;padding:6px 10px;border-radius:999px;border:1.5px solid rgba(255,255,255,.5);background:transparent;color:#fff;font-weight:700;font-size:14px;cursor:pointer}
 .langsel option{color:#1c1b1f}

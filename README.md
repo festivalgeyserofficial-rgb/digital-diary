@@ -24,6 +24,17 @@ Si appoggia a [Supabase](https://supabase.com) (piano gratuito). Per attivarlo:
 
 La chiave publishable è fatta per stare nel sito pubblico: i diari sono protetti dalle regole Row Level Security di `supabase.sql`, per cui ogni utente legge e scrive solo il proprio. Non mettere mai nel sito la chiave *secret* / *service_role*.
 
+### Accesso con Google, Facebook, Apple e Yahoo
+
+I pulsanti compaiono in base alla lista `providers` in `js/config.js`. Ognuno va attivato su Supabase in **Authentication → Sign In / Providers**, e per ognuno serve come *Redirect / Callback URL* quello che Supabase mostra (`https://PROGETTO.supabase.co/auth/v1/callback`):
+
+- **Google**: crea un *OAuth client ID* (tipo Web application) su console.cloud.google.com → APIs & Services → Credentials, poi incolla Client ID e Secret su Supabase.
+- **Facebook**: crea un'app su developers.facebook.com con "Facebook Login", poi incolla App ID e App Secret.
+- **Apple**: serve l'Apple Developer Program (99 $/anno). Crea un *Services ID* con "Sign in with Apple" e una chiave, poi incollali su Supabase.
+- **Yahoo**: non è tra i provider standard. Si aggiunge come provider OIDC personalizzato con identificativo `custom:yahoo`, issuer `https://api.login.yahoo.com`, e Client ID e Secret creati su developer.yahoo.com.
+
+Togli dalla lista quelli che non attivi, altrimenti il pulsante porta a una pagina di errore.
+
 Se `js/config.js` resta vuoto il sito funziona come la v1, solo nel browser.
 
 ## Privacy

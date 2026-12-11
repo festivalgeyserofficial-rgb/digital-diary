@@ -104,6 +104,13 @@
 }};
 
 window.DD_LANGS.fr.ui = {
+  continueWith: "Continuer avec {p}",
+  orEmail: "ou avec ton email",
+  cloudCardTitle: "Enregistre ton journal dans le cloud",
+  cloudCardText: "Avec un compte, tu retrouves ton journal sur ton téléphone, ta tablette et ton ordinateur, et tu ne le perds pas si tu changes d'appareil.",
+  startWithout: "Ou commence sans compte ci-dessous : le journal restera uniquement sur cet appareil.",
+  signedInNoDiary: "Maintenant crée ton journal : il sera enregistré dans le cloud.",
+  cloudOnHint: "Le journal est aussi enregistré dans le cloud.",
   errCredentials: "Email ou mot de passe incorrect.",
   errNotConfirmed: "Confirme d'abord ton email : nous t'avons envoyé un lien.",
   errExists: "Un compte existe déjà avec cet email. Essaie de te connecter.",

@@ -1,5 +1,5 @@
 /* Cache semplice per usare il diario anche offline */
-const C = 'dd-v4';
+const C = 'dd-v5';
 const FILES = ['./', 'index.html', 'css/style.css', 'js/i18n/it.js', 'js/i18n/en.js', 'js/i18n/es.js', 'js/i18n/fr.js', 'js/config.js', 'js/app.js', 'icon.svg', 'manifest.json'];
 self.addEventListener('install', e => e.waitUntil(caches.open(C).then(c => c.addAll(FILES)).then(() => self.skipWaiting())));
 self.addEventListener('activate', e => e.waitUntil(caches.keys().then(ks => Promise.all(ks.filter(k => k !== C).map(k => caches.delete(k)))).then(() => self.clients.claim())));

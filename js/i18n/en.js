@@ -104,6 +104,13 @@
 }};
 
 window.DD_LANGS.en.ui = {
+  continueWith: "Continue with {p}",
+  orEmail: "or with your email",
+  cloudCardTitle: "Save your diary in the cloud",
+  cloudCardText: "With an account you'll find your diary on your phone, tablet and computer, and you won't lose it if you change device.",
+  startWithout: "Or start without an account below: the diary will stay on this device only.",
+  signedInNoDiary: "Now create your diary: it will be saved in the cloud.",
+  cloudOnHint: "Your diary is also saved in the cloud.",
   errCredentials: "Wrong email or password.",
   errNotConfirmed: "Please confirm your email first: we sent you a link.",
   errExists: "An account with this email already exists. Try signing in.",

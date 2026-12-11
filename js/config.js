@@ -6,5 +6,9 @@
    i dati di ognuno sono protetti dalle regole Row Level Security del database. */
 window.DD_CONFIG = {
   supabaseUrl: 'https://wtjsrsgvmtcsydqqqevf.supabase.co',   // es. 'https://abcdefgh.supabase.co'
-  supabaseKey: 'sb_publishable_izV7gcIiYCNFmKuDPWV0zQ_CI0lwqyg'    // es. 'sb_publishable_...'
+  supabaseKey: 'sb_publishable_izV7gcIiYCNFmKuDPWV0zQ_CI0lwqyg',   // es. 'sb_publishable_...'
+  // Pulsanti di accesso social. Ognuno va prima attivato su Supabase
+  // (Authentication -> Sign In / Providers). Yahoo e' un provider OIDC personalizzato: 'custom:yahoo'.
+  // Togli dalla lista quelli che non hai attivato, altrimenti il pulsante porta a una pagina di errore.
+  providers: ['google', 'facebook', 'apple', 'custom:yahoo']
 };

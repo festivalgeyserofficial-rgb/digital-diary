@@ -701,6 +701,7 @@ function vWelcome() {
     <div class="chips" style="margin-bottom:18px">${Object.entries(LANGS).map(([k, v]) => `<button class="chip ${k === lang ? 'on' : ''}" data-lang="${k}">${esc(v.name)}</button>`).join('')}</div>
     <h1>${t('w0Title')}</h1>
     <p class="lead" style="margin-top:12px">${t('w0Lead')}</p>
+    ${accountCard()}
     <div class="parts">
       <div class="part"><b>${t('part', { n: 1 })}</b><h3>${t('p1Title')}</h3><p>${t('p1Text')}</p></div>
       <div class="part"><b>${t('part', { n: 2 })}</b><h3>${t('p2Title')}</h3><p>${t('p2Text')}</p></div>
@@ -710,8 +711,8 @@ function vWelcome() {
     <label for="wName"><b>${t('whatName')}</b></label>
     <input id="wName" value="${esc(wiz.name)}" placeholder="${t('namePh')}" style="max-width:360px;margin-top:6px;display:block">
     <div class="row" style="margin-top:22px"><button class="btn pri" data-w="1">${t('start3')}</button><button class="btn" id="demo">${t('seeExample')}</button>
-    ${cloudOn() ? `<button class="btn" id="wLogin">${t('haveAccount')}</button>` : ''}<label class="btn ghost" for="wImp">${t('haveBackup')}</label><input type="file" id="wImp" accept=".json,application/json" hidden></div>
-    <p class="small mute" style="margin-top:18px">${t('localOnly')}</p>`;
+<label class="btn ghost" for="wImp">${t('haveBackup')}</label><input type="file" id="wImp" accept=".json,application/json" hidden></div>
+    <p class="small mute" style="margin-top:18px">${cloudOn() && auth ? t('cloudOnHint') : t('localOnly')}</p>`;
   if (st === 1) body = `
     <h1>${t('w1Title')}</h1>
     <p class="lead mute">${t('w1Lead')}</p>
@@ -749,7 +750,7 @@ function vWelcome() {
   $$('[data-wv]').forEach(c => c.onclick = () => { const v = c.dataset.wv; if (wiz.val.has(v)) wiz.val.delete(v); else if (wiz.val.size < 5) wiz.val.add(v); else toast(t('max5')); re(); });
   if ($('#wHf')) $('#wHf').onsubmit = e => { e.preventDefault(); const v = $('#wHi').value.trim(); if (v) { wiz.h.add(v); re(); } };
   if ($('#demo')) $('#demo').onclick = loadDemo;
-  if ($('#wLogin')) $('#wLogin').onclick = () => authModal('in');
+  bindAccountCard();
   if ($('#wImp')) $('#wImp').onchange = e => importFile(e.target.files[0]);
 }
 const navBtns = (st, last) => `<div class="row" style="margin-top:26px"><button class="btn" data-w="${st - 1}">${t('back')}</button><button class="btn pri" data-w="${st + 1}">${last || t('next')}</button></div>`;
@@ -911,6 +912,7 @@ function authModal(mode = 'in') {
   const titles = { in: t('signIn'), up: t('signUp'), rec: t('forgot') };
   modal(`<h2>${titles[mode]}</h2>
     <p class="small mute" style="margin-top:6px">${mode === 'rec' ? t('recoverHint') : t('accountHint')}</p>
+    ${mode === 'rec' ? '' : socialButtons() + (providers().length ? `<div class="or"><span>${t('orEmail')}</span></div>` : '')}
     <form id="authF" style="display:grid;gap:10px;margin-top:12px">
       <input type="email" id="aEmail" autocomplete="email" required placeholder="${t('email')}" aria-label="${t('email')}" value="${esc(auth?.user?.email || '')}">
       ${mode === 'rec' ? '' : `<input type="password" id="aPass" minlength="6" required autocomplete="${mode === 'up' ? 'new-password' : 'current-password'}" placeholder="${t('password')}" aria-label="${t('password')}">`}
@@ -918,6 +920,7 @@ function authModal(mode = 'in') {
       <div class="row"><button class="btn pri" id="aGo">${titles[mode]}</button><button type="button" class="btn ghost" data-close>${t('cancel')}</button></div>
     </form>
     <p class="small" style="margin-top:12px">${mode === 'in' ? `<a href="#" data-am="up">${t('noAccount')}</a> · <a href="#" data-am="rec">${t('forgot')}</a>` : `<a href="#" data-am="in">${t('haveAccount')}</a>`}</p>`, m => {
+    bindSocial(m);
     $$('[data-am]', m).forEach(a => a.onclick = e => { e.preventDefault(); authModal(a.dataset.am); });
     $('#aEmail', m).focus();
     $('#authF', m).onsubmit = async e => {
@@ -939,9 +942,30 @@ function newPasswordModal() {
     $('#npF', m).onsubmit = async e => { e.preventDefault(); try { await api('/auth/v1/user', { method: 'PUT', token: await token(), body: { password: $('#np', m).value } }); m.hidden = true; toast(t('saved')); } catch (err) { $('#npErr', m).textContent = authError(err); } };
   });
 }
+const PROVIDERS = { google: 'Google', facebook: 'Facebook', apple: 'Apple', 'custom:yahoo': 'Yahoo', azure: 'Microsoft', github: 'GitHub', twitter: 'X' };
+const providers = () => (CFG.providers || []).filter(p => PROVIDERS[p] || p.startsWith('custom:'));
+const provClass = p => 'soc-' + p.split(':').pop();
+function oauth(p) {
+  const back = location.origin + location.pathname;
+  location.href = CFG.supabaseUrl.replace(/\/$/, '') + '/auth/v1/authorize?provider=' + encodeURIComponent(p) + '&redirect_to=' + encodeURIComponent(back);
+}
+const socialButtons = () => providers().length ? `<div class="social">${providers().map(p => `<button type="button" class="btn soc ${provClass(p)}" data-oauth="${esc(p)}">${t('continueWith', { p: esc(PROVIDERS[p] || p.split(':').pop()) })}</button>`).join('')}</div>` : '';
+function bindSocial(root = document) { $$('[data-oauth]', root).forEach(b => b.onclick = () => oauth(b.dataset.oauth)); }
+function accountCard() {
+  if (!cloudOn()) return '';
+  if (auth) return `<div class="acct"><h2>${t('signedInAs', { email: esc(auth.user?.email || '') })}</h2><p class="mute" style="margin:6px 0 0">${t('signedInNoDiary')}</p></div>`;
+  return `<div class="acct">
+    <h2>${t('cloudCardTitle')}</h2><p class="mute" style="margin:6px 0 14px">${t('cloudCardText')}</p>
+    ${socialButtons()}
+    ${providers().length ? `<div class="or"><span>${t('orEmail')}</span></div>` : ''}
+    <div class="row"><button class="btn pri" data-auth="up">${t('signUp')}</button><button class="btn" data-auth="in">${t('signIn')}</button></div>
+    <p class="small mute" style="margin:14px 0 0">${t('startWithout')}</p></div>`;
+}
+function bindAccountCard() { $$('[data-auth]').forEach(b => b.onclick = () => authModal(b.dataset.auth)); bindSocial(); }
 function cloudPanel() {
   if (!cloudOn()) return '';
   if (!auth) return `<section class="panel"><h2>${t('accountSync')}</h2><p class="mute small">${t('accountPitch')}</p>
+    <div style="margin-top:12px">${socialButtons()}</div>
     <div class="row" style="margin-top:10px"><button class="btn pri" data-auth="up">${t('signUp')}</button><button class="btn" data-auth="in">${t('signIn')}</button></div></section>`;
   return `<section class="panel"><h2>${t('accountSync')}</h2>
     <p>${t('signedInAs', { email: `<b>${esc(auth.user?.email || '')}</b>` })}</p>
@@ -950,6 +974,7 @@ function cloudPanel() {
 }
 function bindCloudPanel() {
   $$('[data-auth]').forEach(b => b.onclick = () => authModal(b.dataset.auth));
+  bindSocial();
   if ($('#syncBtn')) $('#syncBtn').onclick = () => syncNow().then(() => toast(syncState === 'idle' ? t('synced') : cloudLabel()));
   if ($('#outBtn')) $('#outBtn').onclick = () => modal(`<h2>${t('signOut')}</h2><p>${t('signOutText')}</p>
     <div class="row" style="margin-top:16px"><button class="btn pri" id="soKeep">${t('keepHere')}</button><button class="btn" id="soWipe">${t('wipeHere')}</button><button class="btn ghost" data-close>${t('cancel')}</button></div>`, m => {

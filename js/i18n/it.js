@@ -151,6 +151,13 @@ Object.assign(window.DD_LANGS.it.data, {
 });
 
 window.DD_LANGS.it.ui = {
+  continueWith: "Continua con {p}",
+  orEmail: "oppure con la tua email",
+  cloudCardTitle: "Salva il tuo diario nel cloud",
+  cloudCardText: "Con un account ritrovi il diario su telefono, tablet e computer, e non lo perdi se cambi dispositivo.",
+  startWithout: "Oppure inizia senza account qui sotto: il diario resterà solo su questo dispositivo.",
+  signedInNoDiary: "Ora crea il tuo diario: verrà salvato nel cloud.",
+  cloudOnHint: "Il diario si salva anche nel cloud.",
   errCredentials: "Email o password non corretti.",
   errNotConfirmed: "Conferma prima l'email: ti abbiamo mandato un link.",
   errExists: "Esiste già un account con questa email. Prova ad accedere.",

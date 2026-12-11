@@ -104,6 +104,13 @@
 }};
 
 window.DD_LANGS.es.ui = {
+  continueWith: "Continuar con {p}",
+  orEmail: "o con tu email",
+  cloudCardTitle: "Guarda tu diario en la nube",
+  cloudCardText: "Con una cuenta encuentras tu diario en el móvil, la tablet y el ordenador, y no lo pierdes si cambias de dispositivo.",
+  startWithout: "O empieza sin cuenta aquí abajo: el diario se quedará solo en este dispositivo.",
+  signedInNoDiary: "Ahora crea tu diario: se guardará en la nube.",
+  cloudOnHint: "El diario también se guarda en la nube.",
   errCredentials: "Email o contraseña incorrectos.",
   errNotConfirmed: "Confirma primero tu email: te hemos enviado un enlace.",
   errExists: "Ya existe una cuenta con este email. Prueba a iniciar sesión.",
