@@ -5,6 +5,6 @@
    Project URL e la chiave "publishable" (o "anon"), che sono pubbliche per natura:
    i dati di ognuno sono protetti dalle regole Row Level Security del database. */
 window.DD_CONFIG = {
-  supabaseUrl: '',   // es. 'https://abcdefgh.supabase.co'
-  supabaseKey: ''    // es. 'sb_publishable_...'
+  supabaseUrl: 'https://wtjsrsgvmtcsydqqqevf.supabase.co',   // es. 'https://abcdefgh.supabase.co'
+  supabaseKey: 'sb_publishable_izV7gcIiYCNFmKuDPWV0zQ_CI0lwqyg'    // es. 'sb_publishable_...'
 };
